@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html>
+
+<!-- **********************************************************************
+
+Pendlerverflechtungen in Deutschland zwischen den Verbandsgemeinden (VG250, BKG), aus dem 1-km-Gitter der Bundesagentur fuer Arbeit (Projekt VerBindungen, Stand 06/2025)
+
+ixmaps-gl map after index_mitma_espana_viajes_franjas.html. Each 1 km cell (centre point, ETRS89-LAEA) is assigned to its administrative unit (BKG VG250, 01.01.2026),
+the home-work relations of the 1 km data are summed per pair of Verbandsgemeinden (VG250 layer vg250_vwg: Verbandsgemeinden, Aemter, Samtgemeinden, Verwaltungsgemeinschaften, and the single Gemeinden without one). Data files in vb_germany/ (verbandsgem.geojson, verbandsgem.csv, od_verbandsgem.csv)
+
+********************************************************************** -->
+
+<head>
+	<meta charset="UTF-8">
+	<meta http-equiv="X-UA-Compatible" content="IE=edge">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="description" content="Pendlerverflechtungen zwischen den Verbandsgemeinden in Deutschland: Wohnort-Arbeitsort-Relationen der sozialversicherungspflichtig Beschaeftigten (Bundesagentur fuer Arbeit, VerBindungen)">
+	<meta name="author" content="guenter richter">
+	<link rel="shortcut icon" href="https://gjrichter.github.io/ixmaps/ui/resources/images/ixmaps_logo.png">
+	<title>Pendler in Deutschland - Verbandsgemeinden</title>
+	<style>
+		body { margin:0; font-family:open sans,sans-serif; }
+		#map { height:100vh; }
+	</style>
+</head>
+
+<body>
+
+	<div id="map"></div>
+
+	<script src="https://cdn.jsdelivr.net/npm/ixmaps-gl@0/ixmaps-gl.js"></script>
+
+	<script type="text/javascript" charset="utf-8">
+
+		// the Verbandsgemeinde units (BKG VG250 vg250_vwg, simplified to 250 m); every theme joins its records to them by the 9-digit ARS
+		var __kreise =
+			ixmaps.layer("DE_Verbandsgem_VG250", layer => layer
+				.data({ url: "vb_germany/verbandsgem.geojson", type: "geojson" })
+				.binding({ id: "id", position: "geometry" })
+				.type("FEATURES|NOLEGEND")
+				.style({ colorscheme: ["rgba(255,255,255,0.5)"], linecolor: "white", linewidth: "0.2" })
+			);
+
+		// the units' centres: weighted mean of the 1 km cells' centre points (residents + jobs), computed when the unit tables were built
+		// (lat / lon in verbandsgem.csv); the flows and bubbles join to these points, so they start and end where the people live and work,
+		// not at the polygon's geometric centre
+		var __zentren =
+			ixmaps.layer("DE_Verbandsgem_Zentren", layer => layer
+				.data({ url: "vb_germany/verbandsgem.csv?v=centres", type: "csv" })
+				.binding({ id: "id", geo: "lat|lon" })
+				.type("FEATURES|NOLEGEND")
+				.style({ colorscheme: ["rgba(255,255,255,0)"], linecolor: "rgba(255,255,255,0)" })
+			);
+
+		var arcMaxcharts = 20000;
+		var arcMinlength = 30;
+		var arcGrid = 6;
+		var arcScale = 1;
+		var arcTheme = (styleName, tree) =>
+			ixmaps.layer("DE_Verbandsgem_Zentren", layer => layer
+				.data({
+					name: "vb_od_verbandsgem",
+					url: "vb_germany/od_verbandsgem.csv", // home unit -> work unit, employees (SvB + aGeB), summed from the 1 km relations
+					type: "csv"
+				})
+				.binding({ lookupfield: "origen", lookupfield2: "destino", value: "destino" })
+				.type(tree ? "CHART|CATEGORICAL|VECTOR|POINTER|DASH|BEZIER|GRADIENT|TREE|SIZE|AGGREGATE|FAST|SUM"
+				           : "CHART|CATEGORICAL|VECTOR|BEZIER|POINTER|DASH|SIZE|AGGREGATE|FAST|SUM")
+				.style(Object.assign({
+					units: "Pendler", valuedecimals: "0", scale: arcScale, sizefield: "viajes", valuescale: 1,
+					maxcharts: arcMaxcharts, minlength: arcMinlength, bothinview: "true", gridwidthpx: arcGrid,
+					name: styleName, visible: tree ? "true" : "false"
+				}, tree ? {
+					colorscheme: ["7", "#e6f1f5", "#2b7a8f", "dynamic"],
+					fillopacity: 0.6, normalsizevalue: 100000, sizepow: 2, rangescale: 2, linecolor: ["#1f5666"],
+					treebias: 0.8, twinbow: 0.03, linecap: "round", markersize: 0.4,
+					dashunits: "px", dashlength: 30, dashgap: 2, dashspeed: 2
+				} : {
+					colorscheme: ["#e8590c"], rangescale: 1, fillopacity: 0.5, maxcharts: 15000,
+					normalsizevalue: 10000, sizepow: 1.5, dash: true, dashunits: "px", dashlength: 30, dashgap: 2, dashspeed: 2, twinbow: 0.03, markersize: 0.6, rangescale: 5
+				}))
+				.meta({
+					"title": "Pendlerstr&ouml;me zwischen Verbandsgemeinden",
+					"snippet": "<b>Wohnort &rarr; Arbeitsort</b>, Besch&auml;ftigte (SvB + aGeB), Summe der 1-km-Relationen",
+					"splash": "... lese Pendlerstr&ouml;me ..."
+				})
+			);
+		var __arcs = arcTheme("vb_flujos", true);
+		var __arcs_plain = arcTheme("vb_flujos_simples", false);
+
+		var tableLayer = (valueField, extra) => ixmaps.layer("DE_Verbandsgem_Zentren", layer => layer
+			.data({ name: "vb_verbandsgem", url: "vb_germany/verbandsgem.csv?v=centres", type: "csv" })
+			.binding(Object.assign({ lookupfield: "id", value: valueField, title: "nombre" }, extra && extra.binding || {})));
+
+		var __dentro =
+			ixmaps.layer("DE_Verbandsgem_Zentren", layer => layer
+				.data({ name: "vb_verbandsgem", url: "vb_germany/verbandsgem.csv?v=centres", type: "csv" })
+				.binding({ lookupfield: "id", value: "dentro", title: "nombre" })
+				.type("CHART|BUBBLE|SIZE|SUM|NOLEGEND")
+				.style({ colorscheme: ["none"], units: "Pendler", valuedecimals: "0", normalsizevalue: 300000, sizepow: 2, scale: 1,
+					linecolor: ["#2b7a8f"], linewidth: 2, valuescale: 1, name: "vb_dentro" })
+				.meta({
+					title: "Pendler <b>innerhalb der Verbandsgemeinde</b>",
+					snippet: "Wohn- und Arbeitsort in derselben Verwaltungseinheit (dokumentierte 1-km-Relationen)",
+					splash: "... lese die Einheitentabelle ...",
+					tooltip: "<div style='white-space:nowrap'>{{theme.title}}<hr><h3><big>{{nombre}}<br><b>{{theme.item.value}}</b></big> Pendler</h3></div>"
+				})
+			);
+
+		var __saldo =
+			ixmaps.layer("DE_Verbandsgem_Zentren", layer => layer
+				.data({ name: "vb_verbandsgem", url: "vb_germany/verbandsgem.csv?v=centres", type: "csv" })
+				.binding({ lookupfield: "id", value: "saldo", title: "nombre" })
+				.type("CHART|BUBBLE|SIZE|FAST|NEGATIVEISVALUE|NOLEGEND")
+				.style({ colorscheme: ["#e0664f", "#3aa57f"], rangecentervalue: 0, fillopacity: 0.7, units: "Besch.", valuedecimals: "0",
+					normalsizevalue: 300000, sizepow: 2, scale: 1, linewidth: 2, name: "vb_saldo" })
+				.meta({
+					title: "<b>Saldo</b> Arbeitsort &minus; Wohnort",
+					snippet: "Besch&auml;ftigte am Arbeitsort minus am Wohnort",
+					splash: "... lese die Einheitentabelle ...",
+					tooltip: "<div style='white-space:nowrap'>{{theme.title}}<hr><h3>{{nombre}}<br><big><b>{{theme.item.value}}</b></big><br><small>{{emp}} am Arbeitsort &middot; {{res}} am Wohnort</small></h3></div>"
+				})
+			);
+
+		var __saldo_choro =
+			ixmaps.layer("DE_Verbandsgem_VG250", layer => layer
+				.data({ name: "vb_verbandsgem", url: "vb_germany/verbandsgem.csv?v=centres", type: "csv" })
+				.binding({ lookupfield: "id", value: "saldo", value100: "res" })
+				.type("CHOROPLETH|QUANTILE|NOLEGEND|DOPACITYMINMAX")
+				.style({ colorscheme: ["7", "#e0664f", "#3aa57f"], fillopacity: 0.33, units: "Besch.", valuedecimals: "0", dopacitypow: "3", dopacityscale:"1",
+					name: "vb_saldo_choro", visible: "false" })
+				.meta({
+					title: "<b>Saldo</b> Arbeitsort &minus; Wohnort",
+					snippet: "Besch&auml;ftigte am Arbeitsort minus am Wohnort, je Einheit",
+					splash: "... lese die Einheitentabelle ..."
+				})
+			);
+
+		var legendHtml = `
+		<style>
+			/* the pane sits 10px from the map's top right corner (the engine's default is 4% in from the right,
+			   and it pulls the html up by 1em, which cut the panel's top corners off) */
+			.ix-page-legend { right:10px !important; top:10px !important; }
+			.ix-page-legend-body > .pl-legend { margin:1em 0 0 0; } /* the engine's own rule gives a child div a 24px right margin */
+
+			/* the panel: frosted glass, one soft shadow, generous spacing */
+			.pl-legend { --pl-accent:#2b7a8f; --pl-ink:#17262d; --pl-muted:#6b7a82; --pl-line:rgba(23,38,45,0.09);
+				padding:16px 18px 14px; border-radius:16px; color:var(--pl-muted); font-size:13px; line-height:1.45;
+				background:rgba(255,255,255,0.93); -webkit-backdrop-filter:blur(14px) saturate(1.5); backdrop-filter:blur(14px) saturate(1.5);
+				border:1px solid rgba(255,255,255,0.7); box-shadow:0 10px 32px rgba(18,42,52,0.18), 0 1px 3px rgba(18,42,52,0.10); }
+			.pl-legend a { color:var(--pl-accent); text-decoration:none; pointer-events:all; }
+			.pl-legend a:hover { text-decoration:underline; }
+
+			/* header with the fold-away arrow */
+			.pl-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+			.pl-title { color:var(--pl-ink); font-size:16px; font-weight:650; letter-spacing:-0.01em; }
+			.pl-note { margin-top:1px; font-size:12px; }
+			.pl-toggle { flex:none; display:inline-flex; width:28px; height:28px; margin:-4px -6px 0 0; align-items:center; justify-content:center; border-radius:50%; cursor:pointer; color:#7a8a92; pointer-events:all; transition:background 0.15s; }
+			.pl-toggle:hover { background:rgba(23,38,45,0.07); }
+			.pl-toggle svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; transition:transform 0.25s ease; }
+			.pl-legend.pl-collapsed .pl-toggle svg { transform:rotate(180deg); }
+			.pl-legend.pl-collapsed .pl-body { display:none; }
+
+			/* the key */
+			.pl-section { margin:14px 0 6px; font-size:10.5px; font-weight:650; letter-spacing:0.09em; text-transform:uppercase; color:#93a1a8; }
+			.pl-key { display:grid; grid-template-columns:auto 1fr; gap:5px 10px; align-items:center; margin:0; }
+			.pl-key b { color:var(--pl-ink); font-weight:600; }
+			.pl-dot { display:inline-block; width:10px; height:10px; border-radius:50%; justify-self:center; box-sizing:border-box; }
+			.pl-line { display:inline-block; width:22px; height:4px; border-radius:2px; background:linear-gradient(90deg,#c5dde5,var(--pl-accent)); }
+
+			/* the tools: one row per control, the label left, the control right */
+			.pl-tools { margin-top:6px; padding-top:2px; border-top:1px solid var(--pl-line); }
+			.pl-row { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:30px; margin:0; color:var(--pl-ink); cursor:pointer; pointer-events:all; }
+			.pl-row > span:first-child { flex:none; }
+			.pl-nested { margin:0 0 4px 2px; padding:2px 0 2px 12px; border-left:2px solid var(--pl-line); }
+			.pl-nested .pl-row { color:var(--pl-muted); }
+			.pl-nested .pl-range { width:100%; }
+
+			/* switch: a checkbox drawn as a toggle */
+			.pl-legend input[type=checkbox] { -webkit-appearance:none; appearance:none; flex:none; position:relative; width:34px; height:20px; margin:0; border-radius:20px; background:#cfd8dc; cursor:pointer; pointer-events:all; transition:background 0.18s; }
+			.pl-legend input[type=checkbox]::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.3); transition:transform 0.18s; }
+			.pl-legend input[type=checkbox]:checked { background:var(--pl-accent); }
+			.pl-legend input[type=checkbox]:checked::after { transform:translateX(14px); }
+			.pl-legend input[type=checkbox]:focus-visible, .pl-legend input[type=range]:focus-visible, .pl-seg button:focus-visible { outline:2px solid rgba(43,122,143,0.55); outline-offset:2px; }
+
+			/* segmented control: one of its buttons is on (a switch between two states) */
+			.pl-seg { display:inline-flex; padding:2px; border-radius:10px; background:rgba(23,38,45,0.07); pointer-events:all; }
+			.pl-seg button { font:inherit; font-size:12px; font-weight:550; padding:3px 14px; border:0; border-radius:8px; background:transparent; color:var(--pl-muted); cursor:pointer; pointer-events:all; transition:background 0.15s, color 0.15s, box-shadow 0.15s; }
+			.pl-seg button.pl-on { background:#fff; color:var(--pl-ink); box-shadow:0 1px 3px rgba(18,42,52,0.22); }
+
+			/* sliders: a thin track, a round thumb, the value in a small pill */
+			.pl-range { display:flex; align-items:center; gap:10px; }
+			.pl-range input[type=range] { -webkit-appearance:none; appearance:none; flex:1; min-width:0; height:18px; margin:0; background:transparent; cursor:pointer; pointer-events:all; }
+			.pl-range input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:2px; background:rgba(23,38,45,0.13); }
+			.pl-range input[type=range]::-moz-range-track { height:4px; border-radius:2px; background:rgba(23,38,45,0.13); }
+			.pl-range input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; height:16px; margin-top:-6px; border-radius:50%; background:#fff; border:2px solid var(--pl-accent); box-shadow:0 1px 3px rgba(0,0,0,0.25); }
+			.pl-range input[type=range]::-moz-range-thumb { width:12px; height:12px; border-radius:50%; background:#fff; border:2px solid var(--pl-accent); box-shadow:0 1px 3px rgba(0,0,0,0.25); }
+			.pl-range output { flex:none; min-width:42px; padding:1px 7px; border-radius:8px; background:rgba(43,122,143,0.10); color:var(--pl-accent); font-size:12px; font-variant-numeric:tabular-nums; text-align:center; }
+
+			.pl-legend input:disabled, .pl-seg button:disabled { opacity:0.45; cursor:default; }
+			.pl-foot { margin-top:12px; padding-top:10px; border-top:1px solid var(--pl-line); font-size:11.5px; }
+		</style>
+		<div class="pl-legend">
+			<div class="pl-head">
+				<div><div class="pl-title">Pendler zwischen den Verbandsgemeinden</div><div class="pl-note">Wohnort&ndash;Arbeitsort, aus dem 1-km-Gitter auf VG250-Verbandsgemeinden (und Gemeinden) summiert &middot; Bundesagentur f&uuml;r Arbeit, Stand 06/2025</div></div>
+				<a class="pl-toggle" title="Legende ein-/ausklappen"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg></a>
+			</div>
+			<div class="pl-body">
+				<div class="pl-section">Legende</div>
+				<div class="pl-key">
+					<span class="pl-line"></span><span><b>Pendlerstr&ouml;me</b> zwischen Verbandsgemeinden</span>
+					<span class="pl-dot" style="background:#3aa57f"></span><span><b>gr&uuml;n</b> mehr Arbeitspl&auml;tze als Wohnende</span>
+					<span class="pl-dot" style="background:#e0664f"></span><span><b>koralle</b> mehr Wohnende als Arbeitspl&auml;tze</span>
+					<span class="pl-dot" style="border:2px solid #2b7a8f"></span><span><b>Ring</b> Pendler innerhalb der Verbandsgemeinde</span>
+				</div>
+				<div class="pl-section">Ebenen</div>
+				<div class="pl-tools">
+					<label class="pl-row"><span>Pendlerstr&ouml;me</span><input type="checkbox" id="arcs_on" checked disabled></label>
+					<div class="pl-nested">
+						<div class="pl-row"><span>B&ouml;gen</span><span class="pl-seg" role="group" aria-label="arcs"><button type="button" data-arcs="tree" class="pl-on" disabled>Baum</button><button type="button" data-arcs="plain" disabled>einzeln</button></span></div>
+						<label class="pl-row"><span>Animiert</span><input type="checkbox" id="arcs_dash" checked disabled></label>
+						<div class="pl-row"><span>Max. Str&ouml;me</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_maxcharts" min="1" max="5" step="0.02" disabled><output id="arcs_maxcharts_value"></output></span></div>
+						<div class="pl-row" title="k&uuml;rzeste gezeichnete Relation in Bildschirm-px"><span>Min. L&auml;nge</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_minlength" min="0" max="300" step="5" disabled><output id="arcs_minlength_value"></output></span></div>
+						<div class="pl-row" title="Relationen zwischen denselben zwei Bildschirmzellen dieser Breite (px) werden zusammengefasst"><span>B&uuml;ndeln</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_grid" min="0" max="60" step="1" disabled><output id="arcs_grid_value"></output></span></div>
+						<div class="pl-row"><span>Gr&ouml;&szlig;e</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_size" min="0.2" max="3" step="0.05" disabled><output id="arcs_size_value"></output></span></div>
+					</div>
+					<label class="pl-row"><span>Innerhalb der Verbandsgemeinde</span><input type="checkbox" data-layer="dentro" disabled></label>
+					<label class="pl-row"><span title="Arbeitsort minus Wohnort">Saldo (Blasen)</span><input type="checkbox" data-layer="saldo" checked disabled></label>
+					<label class="pl-row"><span title="Arbeitsort minus Wohnort">Saldo (Fl&auml;chen)</span><input type="checkbox" data-layer="saldo_choro" disabled></label>
+				</div>
+				<div class="pl-foot">Daten: Bundesagentur f&uuml;r Arbeit, Statistik, Projekt VerBindungen (Aktualisierung 09/2026), Besch&auml;ftigte SvB + aGeB; Verwaltungsgrenzen &copy; GeoBasis-DE / BKG 2026 (VG250, dl-de/by-2-0). Die 1-km-Zellen sind &uuml;ber ihren Mittelpunkt der Verwaltungseinheit zugeordnet (Verbandsgemeinden, &Auml;mter, Samtgemeinden und amtsfreie Gemeinden). Str&ouml;me und Blasen beginnen und enden im Schwerpunkt der 1-km-Zellen der Einheit (gewichtet mit Wohnenden und Besch&auml;ftigten), nicht im Mittelpunkt der Fl&auml;che. Werte auf 10 gerundet, Relationen mit Geheimhaltung fehlen: die dokumentierten Relationen decken nur gut die H&auml;lfte der Besch&auml;ftigten ab, Fernrelationen fehlen eher. Saldo = Besch&auml;ftigte am Arbeitsort (ohne gesperrte Zellen) minus am Wohnort.</div>
+			</div>
+		</div>`;
+
+		var map = ixmaps.Map(
+			"map", { mapCdn: "https://gjrichter.github.io/ixmaps", mapService: "leaflet_vt", mapType: "ArcGIS - Topo", mode: "pan", tools: true, width: "100%", height: "100%", legend: true },
+			(map) =>
+			map
+			.view([51.2, 10.2], 6)
+			.require("../../ui/js/tools/tooltip_mustache.js")
+			.options({ camerahash: true, objectscaling: "dynamic", normalSizeScale: "2000000", dynamicScalePow: "2", panhidden: "false", basemapopacity: 0.8 })
+			.attribution('<span style="white-space:nowrap">Daten: <a class="ref" href="https://statistik.arbeitsagentur.de" target="_blank">Bundesagentur f&uuml;r Arbeit</a>, VerBindungen &middot; Grenzen: &copy; GeoBasis-DE / <a class="ref" href="https://gdz.bkg.bund.de" target="_blank">BKG</a> 2026</span>')
+			.legend(legendHtml)
+			.layer(__kreise)
+			.layer(__saldo_choro)
+			.layer(__zentren)
+			.layer(__arcs)
+			.layer(__arcs_plain)
+			.layer(__dentro)
+			.layer(__saldo)
+		);
+
+		document.addEventListener("click", function(e) {
+			var arrow = e.target.closest && e.target.closest(".pl-toggle");
+			if (arrow) arrow.closest(".pl-legend").classList.toggle("pl-collapsed");
+		});
+
+		map.then(function(api) {
+			var legendInput = function(id) { return document.getElementById(id); };
+			var state = { arcsOn: true, tree: true, dentro: false, saldo: true, saldo_choro: false };
+			var applyVisibility = function() {
+				api.setThemeVisible("vb_flujos", state.arcsOn && state.tree);
+				api.setThemeVisible("vb_flujos_simples", state.arcsOn && !state.tree);
+				api.setThemeVisible("vb_dentro", state.dentro);
+				api.setThemeVisible("vb_saldo_choro", state.saldo_choro);
+				api.setThemeVisible("vb_saldo", state.saldo);
+			};
+			var arcsStyle = function(kv) { ["vb_flujos", "vb_flujos_simples"].forEach(function(n) { api.changeThemeStyle(n, kv, "set"); }); };
+			var timers = {};
+			var debounced = function(key, fn) { clearTimeout(timers[key]); timers[key] = setTimeout(fn, 150); };
+			var inLegend = function(e) { return e.target.closest && e.target.closest(".pl-legend"); };
+			document.addEventListener("change", function(e) {
+				if (!inLegend(e)) return;
+				var box = e.target;
+				if (box.dataset.layer) { state[box.dataset.layer] = box.checked; applyVisibility(); }
+				else if (box.id === "arcs_on") { state.arcsOn = box.checked; applyVisibility(); }
+				else if (box.id === "arcs_dash") arcsStyle("dash:" + box.checked);
+			});
+			document.addEventListener("click", function(e) {
+				var button = e.target.closest && e.target.closest(".pl-seg button");
+				if (!button || button.disabled) return;
+				if (button.dataset.arcs) state.tree = button.dataset.arcs === "tree";
+				button.parentNode.querySelectorAll("button").forEach(function(b) { b.classList.toggle("pl-on", b === button); });
+				applyVisibility();
+			});
+			document.addEventListener("input", function(e) {
+				if (!inLegend(e)) return;
+				var id = e.target.id, v = Number(e.target.value);
+				if (id === "arcs_maxcharts") { var n = Math.round(Math.pow(10, v)); legendInput("arcs_maxcharts_value").textContent = n; debounced(id, function() { arcsStyle("maxcharts:" + n); }); }
+				else if (id === "arcs_size") { legendInput("arcs_size_value").textContent = v.toFixed(2); debounced(id, function() { arcsStyle("scale:" + v); }); }
+				else if (id === "arcs_minlength") { legendInput("arcs_minlength_value").textContent = v + " px"; debounced(id, function() { arcsStyle("minlength:" + v); }); }
+				else if (id === "arcs_grid") { legendInput("arcs_grid_value").textContent = v + " px"; debounced(id, function() { arcsStyle("gridwidthpx:" + v); }); }
+			});
+			legendInput("arcs_maxcharts").value = Math.log10(arcMaxcharts);
+			legendInput("arcs_maxcharts_value").textContent = arcMaxcharts;
+			legendInput("arcs_minlength").value = arcMinlength;
+			legendInput("arcs_minlength_value").textContent = arcMinlength + " px";
+			legendInput("arcs_grid").value = arcGrid;
+			legendInput("arcs_grid_value").textContent = arcGrid + " px";
+			legendInput("arcs_size").value = arcScale;
+			legendInput("arcs_size_value").textContent = arcScale.toFixed(2);
+			applyVisibility();
+			document.querySelectorAll(".pl-legend input, .pl-legend button[data-arcs]").forEach(function(box) { box.disabled = false; });
+
+			// URL persistence: the legend's controls are kept in the hash, next to the camera the engine writes itself
+			// (options camerahash -> #cam=lat,lng,zoom,pitch,bearing). A link reopens the view and the settings:
+			// #cam=50.3,9,9&arcs=plain&dash=0&maxc=3.4&minl=30&grid=6&lw=0.6&ly_saldo=0 ...
+			(function() {
+				var KEYS = { arcs_on: "flows", arcs_dash: "dash", arcs_maxcharts: "maxc", arcs_minlength: "minl", arcs_grid: "grid", arcs_size: "lw", bubble_size: "bs" };
+				var legend = document.querySelector(".pl-legend");
+				if (!legend) return;
+				var items = [];
+				legend.querySelectorAll("input").forEach(function(el) {
+					var key = el.dataset.layer ? "ly_" + el.dataset.layer : KEYS[el.id];
+					if (key) items.push({ key: key, el: el });
+				});
+				var parts = function() { return location.hash.replace(/^#/, "").split("&").filter(Boolean); };
+				var read = function() {
+					var o = {};
+					parts().forEach(function(p) { var i = p.indexOf("="); if (i > 0) o[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); });
+					return o;
+				};
+				var write = function() {
+					var mine = {};
+					items.forEach(function(it) { mine[it.key] = it.el.type === "checkbox" ? (it.el.checked ? "1" : "0") : it.el.value; });
+					var on = legend.querySelector(".pl-seg button.pl-on[data-arcs]");
+					if (on) mine.arcs = on.dataset.arcs;
+					var keep = parts().filter(function(p) { return !(p.split("=")[0] in mine); });
+					var hash = "#" + keep.concat(Object.keys(mine).map(function(k) { return k + "=" + mine[k]; })).join("&");
+					try { history.replaceState(history.state, "", location.pathname + location.search + hash); } catch (e) { /* a sandboxed frame refuses it */ }
+				};
+				// the existing handlers do the work: set the control, fire its event
+				var restore = function() {
+					var h = read();
+					items.forEach(function(it) {
+						if (!(it.key in h)) return;
+						if (it.el.type === "checkbox") {
+							var on = h[it.key] === "1";
+							if (it.el.checked !== on) { it.el.checked = on; it.el.dispatchEvent(new Event("change", { bubbles: true })); }
+						} else if (it.el.value !== h[it.key]) { it.el.value = h[it.key]; it.el.dispatchEvent(new Event("input", { bubbles: true })); }
+					});
+					if (h.arcs) legend.querySelectorAll(".pl-seg button[data-arcs]").forEach(function(b) {
+						if (b.dataset.arcs === h.arcs && !b.classList.contains("pl-on")) b.click();
+					});
+				};
+				var later;
+				["input", "change", "click"].forEach(function(ev) {
+					document.addEventListener(ev, function(e) {
+						if (!(e.target.closest && e.target.closest(".pl-legend"))) return;
+						clearTimeout(later); later = setTimeout(write, 200);
+					});
+				});
+				window.addEventListener("hashchange", restore); // a pasted link, the back button
+				restore();
+			})();
+		});
+
+	</script>
+</body>
+
+</html>

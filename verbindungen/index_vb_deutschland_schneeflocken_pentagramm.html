@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html>
+
+<!-- **********************************************************************
+
+Pendler in Deutschland: "Schneeflocken" und "Pentagramm" - the 1 km commuter relations split by distance
+(after the post by Dmitry Boyko, "Snowflakes and Pentagram, insights from the VerBindungen dataset"):
+short relations (blue) make the snowflakes around the cities, medium ones (orange) the regions, the long ones (green) the pentagram of the five big centres.
+Data: BA / VerBindungen 1 km grid (Verflechtung_WO_AO_1km, column Dist_km), files in vb_germany/ (flujos_corto|medio|largo.csv, celdas_bandas.csv)
+
+********************************************************************** -->
+
+<head>
+	<meta charset="UTF-8">
+	<meta http-equiv="X-UA-Compatible" content="IE=edge">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="author" content="guenter richter">
+	<link rel="shortcut icon" href="https://gjrichter.github.io/ixmaps/ui/resources/images/ixmaps_logo.png">
+	<title>Schneeflocken und Pentagramm - Pendler in Deutschland</title>
+	<style>
+		body { margin:0; font-family:open sans,sans-serif; }
+		#map { height:100vh; }
+	</style>
+</head>
+
+<body>
+
+	<div id="map"></div>
+
+	<script src="https://cdn.jsdelivr.net/npm/ixmaps-gl@0/ixmaps-gl.js"></script>
+
+	<script type="text/javascript" charset="utf-8">
+
+		// the Germany silhouette (Kreise, BKG VG250), a very light ground for the lines
+		var __ground =
+			ixmaps.layer("DE_Kreise_VG250", layer => layer
+				.data({ url: "vb_germany/kreise.geojson", type: "geojson" })
+				.binding({ id: "id", position: "geometry" })
+				.type("FEATURES|NOLEGEND")
+				.style({ colorscheme: ["#f4f4f1"], linecolor: "#e6e6e1", linewidth: "0.3" })
+			);
+
+		// the reference points: the 1 km cells (centre of the cell)
+		var __celdas =
+			ixmaps.layer("DE_Zellen_1km_bandas", layer => layer
+				.data({ url: "vb_germany/celdas_bandas.csv", type: "csv" })
+				.binding({ id: "id", geo: "lat|lon" })
+				.type("FEATURES|NOLEGEND")
+				.style({ colorscheme: ["rgba(255,255,255,0)"], linecolor: "rgba(255,255,255,0)" })
+			);
+
+		var lineScale = 1;
+		// one plain arc theme per distance band: the lines straight, thin, translucent, the width grows with the commuters
+		var bandTheme = (key, url, color, opacity, normal, maxcharts, title, snippet) =>
+			ixmaps.layer("DE_Zellen_1km_bandas", layer => layer
+				.data({ name: "vb_flujos_" + key, url: url, type: "csv" })
+				.binding({ lookupfield: "origen", lookupfield2: "destino", value: "destino" })
+				.type("CHART|CATEGORICAL|VECTOR|BEZIER|SIZE|AGGREGATE|FAST|SUM|NOLEGEND")
+				.style({
+					units: "Pendler", valuedecimals: "0", scale: lineScale, sizefield: "viajes", valuescale: 1,
+					colorscheme: [color], rangescale: 1, fillopacity: opacity,
+					normalsizevalue: normal, sizepow: 1.3,
+					maxcharts: maxcharts, bothinview: "true",
+					name: "vb_banda_" + key
+				})
+				.meta({ title: title, snippet: snippet, splash: "... lese Pendlerstr&ouml;me ..." })
+			);
+
+		var __corto = bandTheme("corto", "vb_germany/flujos_corto.csv", "#2f6db5", 0.35, 3000, 100000,
+			"Schneeflocken", "Relationen unter 15 km, ab 50 Pendlern");
+		var __medio = bandTheme("medio", "vb_germany/flujos_medio.csv", "#e8a02d", 0.40, 2500, 60000,
+			"Regionen", "Relationen von 15 bis 60 km, ab 20 Pendlern");
+		var __largo = bandTheme("largo", "vb_germany/flujos_largo.csv", "#3d6b35", 0.18, 4000, 20000,
+			"Pentagramm", "Relationen ab 60 km");
+
+		var legendHtml = `
+		<style>
+			/* the pane sits 10px from the map's top right corner (the engine's default is 4% in from the right,
+			   and it pulls the html up by 1em, which cut the panel's top corners off) */
+			.ix-page-legend { right:10px !important; top:10px !important; }
+			.ix-page-legend-body > .pl-legend { margin:1em 0 0 0; } /* the engine's own rule gives a child div a 24px right margin */
+
+			/* the panel: frosted glass, one soft shadow, generous spacing */
+			.pl-legend { --pl-accent:#2b7a8f; --pl-ink:#17262d; --pl-muted:#6b7a82; --pl-line:rgba(23,38,45,0.09);
+				padding:16px 18px 14px; border-radius:16px; color:var(--pl-muted); font-size:13px; line-height:1.45;
+				background:rgba(255,255,255,0.93); -webkit-backdrop-filter:blur(14px) saturate(1.5); backdrop-filter:blur(14px) saturate(1.5);
+				border:1px solid rgba(255,255,255,0.7); box-shadow:0 10px 32px rgba(18,42,52,0.18), 0 1px 3px rgba(18,42,52,0.10); }
+			.pl-legend a { color:var(--pl-accent); text-decoration:none; pointer-events:all; }
+			.pl-legend a:hover { text-decoration:underline; }
+
+			/* header with the fold-away arrow */
+			.pl-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+			.pl-title { color:var(--pl-ink); font-size:16px; font-weight:650; letter-spacing:-0.01em; }
+			.pl-note { margin-top:1px; font-size:12px; }
+			.pl-toggle { flex:none; display:inline-flex; width:28px; height:28px; margin:-4px -6px 0 0; align-items:center; justify-content:center; border-radius:50%; cursor:pointer; color:#7a8a92; pointer-events:all; transition:background 0.15s; }
+			.pl-toggle:hover { background:rgba(23,38,45,0.07); }
+			.pl-toggle svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; transition:transform 0.25s ease; }
+			.pl-legend.pl-collapsed .pl-toggle svg { transform:rotate(180deg); }
+			.pl-legend.pl-collapsed .pl-body { display:none; }
+
+			/* the key */
+			.pl-section { margin:14px 0 6px; font-size:10.5px; font-weight:650; letter-spacing:0.09em; text-transform:uppercase; color:#93a1a8; }
+			.pl-key { display:grid; grid-template-columns:auto 1fr; gap:5px 10px; align-items:center; margin:0; }
+			.pl-key b { color:var(--pl-ink); font-weight:600; }
+			.pl-dot { display:inline-block; width:10px; height:10px; border-radius:50%; justify-self:center; box-sizing:border-box; }
+			.pl-line { display:inline-block; width:22px; height:4px; border-radius:2px; background:linear-gradient(90deg,#c5dde5,var(--pl-accent)); }
+
+			/* the tools: one row per control, the label left, the control right */
+			.pl-tools { margin-top:6px; padding-top:2px; border-top:1px solid var(--pl-line); }
+			.pl-row { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:30px; margin:0; color:var(--pl-ink); cursor:pointer; pointer-events:all; }
+			.pl-row > span:first-child { flex:none; }
+			.pl-nested { margin:0 0 4px 2px; padding:2px 0 2px 12px; border-left:2px solid var(--pl-line); }
+			.pl-nested .pl-row { color:var(--pl-muted); }
+			.pl-nested .pl-range { width:100%; }
+
+			/* switch: a checkbox drawn as a toggle */
+			.pl-legend input[type=checkbox] { -webkit-appearance:none; appearance:none; flex:none; position:relative; width:34px; height:20px; margin:0; border-radius:20px; background:#cfd8dc; cursor:pointer; pointer-events:all; transition:background 0.18s; }
+			.pl-legend input[type=checkbox]::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.3); transition:transform 0.18s; }
+			.pl-legend input[type=checkbox]:checked { background:var(--pl-accent); }
+			.pl-legend input[type=checkbox]:checked::after { transform:translateX(14px); }
+			.pl-legend input[type=checkbox]:focus-visible, .pl-legend input[type=range]:focus-visible, .pl-seg button:focus-visible { outline:2px solid rgba(43,122,143,0.55); outline-offset:2px; }
+
+			/* segmented control: one of its buttons is on (a switch between two states) */
+			.pl-seg { display:inline-flex; padding:2px; border-radius:10px; background:rgba(23,38,45,0.07); pointer-events:all; }
+			.pl-seg button { font:inherit; font-size:12px; font-weight:550; padding:3px 14px; border:0; border-radius:8px; background:transparent; color:var(--pl-muted); cursor:pointer; pointer-events:all; transition:background 0.15s, color 0.15s, box-shadow 0.15s; }
+			.pl-seg button.pl-on { background:#fff; color:var(--pl-ink); box-shadow:0 1px 3px rgba(18,42,52,0.22); }
+
+			/* sliders: a thin track, a round thumb, the value in a small pill */
+			.pl-range { display:flex; align-items:center; gap:10px; }
+			.pl-range input[type=range] { -webkit-appearance:none; appearance:none; flex:1; min-width:0; height:18px; margin:0; background:transparent; cursor:pointer; pointer-events:all; }
+			.pl-range input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:2px; background:rgba(23,38,45,0.13); }
+			.pl-range input[type=range]::-moz-range-track { height:4px; border-radius:2px; background:rgba(23,38,45,0.13); }
+			.pl-range input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; height:16px; margin-top:-6px; border-radius:50%; background:#fff; border:2px solid var(--pl-accent); box-shadow:0 1px 3px rgba(0,0,0,0.25); }
+			.pl-range input[type=range]::-moz-range-thumb { width:12px; height:12px; border-radius:50%; background:#fff; border:2px solid var(--pl-accent); box-shadow:0 1px 3px rgba(0,0,0,0.25); }
+			.pl-range output { flex:none; min-width:42px; padding:1px 7px; border-radius:8px; background:rgba(43,122,143,0.10); color:var(--pl-accent); font-size:12px; font-variant-numeric:tabular-nums; text-align:center; }
+
+			.pl-legend input:disabled, .pl-seg button:disabled { opacity:0.45; cursor:default; }
+			.pl-foot { margin-top:12px; padding-top:10px; border-top:1px solid var(--pl-line); font-size:11.5px; }
+		</style>
+		<div class="pl-legend">
+			<div class="pl-head">
+				<div><div class="pl-title">Schneeflocken und Pentagramm</div><div class="pl-note">Pendler in Deutschland nach Entfernung, 1-km-Gitter &middot; Bundesagentur f&uuml;r Arbeit, VerBindungen, Stand 06/2025</div></div>
+				<a class="pl-toggle" title="Legende ein-/ausklappen"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg></a>
+			</div>
+			<div class="pl-body">
+				<div class="pl-section">Entfernung der Relation</div>
+				<div class="pl-tools">
+					<label class="pl-row"><span><span class="pl-dot" style="background:#2f6db5;display:inline-block;margin-right:8px"></span><b>unter 15 km</b> &ndash; Schneeflocken</span><input type="checkbox" data-band="corto" checked disabled></label>
+					<label class="pl-row"><span><span class="pl-dot" style="background:#e8a02d;display:inline-block;margin-right:8px"></span><b>15 bis 60 km</b> &ndash; Regionen</span><input type="checkbox" data-band="medio" checked disabled></label>
+					<label class="pl-row"><span><span class="pl-dot" style="background:#3d6b35;display:inline-block;margin-right:8px"></span><b>ab 60 km</b> &ndash; Pentagramm</span><input type="checkbox" data-band="largo" checked disabled></label>
+					<div class="pl-row"><span>Linienst&auml;rke</span><span class="pl-range" style="width:55%"><input type="range" id="line_size" min="0.2" max="3" step="0.05" disabled><output id="line_size_value"></output></span></div>
+				</div>
+				<div class="pl-foot">Daten: Bundesagentur f&uuml;r Arbeit, Statistik, Projekt VerBindungen (Aktualisierung 09/2026), Besch&auml;ftigte SvB + aGeB, 1-km-Gitter, Entfernung = Spalte Dist_km (Luftlinie der Zellmittelpunkte). Werte auf 10 gerundet; Relationen mit Geheimhaltung fehlen, vor allem weite Strecken. Gezeigt: unter 15 km ab 50 Pendlern, 15 bis 60 km ab 20 Pendlern, ab 60 km alle dokumentierten Relationen. Idee: Dmitry Boyko, &bdquo;Snowflakes and Pentagram&ldquo;. Grenzen: &copy; GeoBasis-DE / BKG 2026.</div>
+			</div>
+		</div>`;
+
+		var map = ixmaps.Map(
+			"map", { mapCdn: "https://gjrichter.github.io/ixmaps", mapService: "leaflet_vt", mapType: "white", mode: "pan", tools: true, width: "100%", height: "100%", legend: true },
+			(map) =>
+			map
+			.view([51.2, 10.2], 6)
+			.options({ objectscaling: "dynamic", normalSizeScale: "2000000", dynamicScalePow: "2", panhidden: "false" })
+			.attribution('<span style="white-space:nowrap">Daten: <a class="ref" href="https://statistik.arbeitsagentur.de" target="_blank">Bundesagentur f&uuml;r Arbeit</a>, VerBindungen &middot; Grenzen: &copy; GeoBasis-DE / BKG 2026</span>')
+			.legend(legendHtml)
+			.layer(__ground)
+			.layer(__celdas)
+			.layer(__corto)
+			.layer(__medio)
+			.layer(__largo)
+		);
+
+		document.addEventListener("click", function(e) {
+			var arrow = e.target.closest && e.target.closest(".pl-toggle");
+			if (arrow) arrow.closest(".pl-legend").classList.toggle("pl-collapsed");
+		});
+
+		map.then(function(api) {
+			var inLegend = function(e) { return e.target.closest && e.target.closest(".pl-legend"); };
+			var timer = null;
+			document.addEventListener("change", function(e) {
+				if (!inLegend(e) || !e.target.dataset.band) return;
+				api.setThemeVisible("vb_banda_" + e.target.dataset.band, e.target.checked);
+			});
+			document.addEventListener("input", function(e) {
+				if (!inLegend(e) || e.target.id !== "line_size") return;
+				var v = Number(e.target.value);
+				document.getElementById("line_size_value").textContent = v.toFixed(2);
+				clearTimeout(timer);
+				timer = setTimeout(function() { ["corto", "medio", "largo"].forEach(function(k) { api.changeThemeStyle("vb_banda_" + k, "scale:" + v, "set"); }); }, 150);
+			});
+			document.getElementById("line_size").value = lineScale;
+			document.getElementById("line_size_value").textContent = lineScale.toFixed(2);
+			document.querySelectorAll(".pl-legend input").forEach(function(box) { box.disabled = false; });
+		});
+
+	</script>
+</body>
+
+</html>
