@@ -150,7 +150,7 @@ Data: BA / VerBindungen 1 km grid (Verflechtung_WO_AO_1km, column Dist_km), file
 					<label class="pl-row"><span><span class="pl-dot" style="background:#3d6b35;display:inline-block;margin-right:8px"></span><b>ab 60 km</b> &ndash; Pentagramm</span><input type="checkbox" data-band="largo" checked disabled></label>
 					<div class="pl-row"><span>Linienst&auml;rke</span><span class="pl-range" style="width:55%"><input type="range" id="line_size" min="0.2" max="3" step="0.05" disabled><output id="line_size_value"></output></span></div>
 				</div>
-				<div class="pl-foot">Daten: Bundesagentur f&uuml;r Arbeit, Statistik, Projekt VerBindungen (Aktualisierung 09/2026), Besch&auml;ftigte SvB + aGeB, 1-km-Gitter, Entfernung = Spalte Dist_km (Luftlinie der Zellmittelpunkte). Werte auf 10 gerundet; Relationen mit Geheimhaltung fehlen, vor allem weite Strecken. Gezeigt: unter 15 km ab 50 Pendlern, 15 bis 60 km ab 20 Pendlern, ab 60 km alle dokumentierten Relationen. Idee: Dmitry Boyko, &bdquo;Snowflakes and Pentagram&ldquo;. Grenzen: &copy; GeoBasis-DE / BKG 2026.</div>
+				<div class="pl-foot">Daten: Bundesagentur f&uuml;r Arbeit, Statistik, Projekt <a href="https://bmdv.bund.de/SharedDocs/DE/Artikel/G/forschungsprojekt-verbindungen.html" target="_blank" style="color:inherit">VerBindungen</a> (BMDV; Aktualisierung 09/2026), Besch&auml;ftigte SvB + aGeB, 1-km-Gitter, Entfernung = Spalte Dist_km (Luftlinie der Zellmittelpunkte). Werte auf 10 gerundet; Relationen mit Geheimhaltung fehlen, vor allem weite Strecken. Gezeigt: unter 15 km ab 50 Pendlern, 15 bis 60 km ab 20 Pendlern, ab 60 km alle dokumentierten Relationen. Idee: Dmitry Boyko, &bdquo;Snowflakes and Pentagram&ldquo;. Grenzen: &copy; GeoBasis-DE / BKG 2026.</div>
 			</div>
 		</div>`;
 
@@ -160,7 +160,7 @@ Data: BA / VerBindungen 1 km grid (Verflechtung_WO_AO_1km, column Dist_km), file
 			map
 			.view([51.2, 10.2], 6)
 			.options({ objectscaling: "dynamic", normalSizeScale: "2000000", dynamicScalePow: "2", panhidden: "false" })
-			.attribution('<span style="white-space:nowrap">Daten: <a class="ref" href="https://statistik.arbeitsagentur.de" target="_blank">Bundesagentur f&uuml;r Arbeit</a>, VerBindungen &middot; Grenzen: &copy; GeoBasis-DE / BKG 2026</span>')
+			.attribution('<span style="white-space:nowrap">Daten: <a class="ref" href="https://statistik.arbeitsagentur.de" target="_blank">Bundesagentur f&uuml;r Arbeit</a>, <a class="ref" href="https://bmdv.bund.de/SharedDocs/DE/Artikel/G/forschungsprojekt-verbindungen.html" target="_blank">VerBindungen</a> &middot; Grenzen: &copy; GeoBasis-DE / BKG 2026</span>')
 			.legend(legendHtml)
 			.layer(__ground)
 			.layer(__celdas)

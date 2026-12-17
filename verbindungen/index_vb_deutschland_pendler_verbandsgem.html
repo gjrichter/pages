@@ -228,7 +228,7 @@ the home-work relations of the 1 km data are summed per pair of Verbandsgemeinde
 					<label class="pl-row"><span title="Arbeitsort minus Wohnort">Saldo (Blasen)</span><input type="checkbox" data-layer="saldo" checked disabled></label>
 					<label class="pl-row"><span title="Arbeitsort minus Wohnort">Saldo (Fl&auml;chen)</span><input type="checkbox" data-layer="saldo_choro" disabled></label>
 				</div>
-				<div class="pl-foot">Daten: Bundesagentur f&uuml;r Arbeit, Statistik, Projekt VerBindungen (Aktualisierung 09/2026), Besch&auml;ftigte SvB + aGeB; Verwaltungsgrenzen &copy; GeoBasis-DE / BKG 2026 (VG250, dl-de/by-2-0). Die 1-km-Zellen sind &uuml;ber ihren Mittelpunkt der Verwaltungseinheit zugeordnet (Verbandsgemeinden, &Auml;mter, Samtgemeinden und amtsfreie Gemeinden). Str&ouml;me und Blasen beginnen und enden im Schwerpunkt der 1-km-Zellen der Einheit (gewichtet mit Wohnenden und Besch&auml;ftigten), nicht im Mittelpunkt der Fl&auml;che. Werte auf 10 gerundet, Relationen mit Geheimhaltung fehlen: die dokumentierten Relationen decken nur gut die H&auml;lfte der Besch&auml;ftigten ab, Fernrelationen fehlen eher. Saldo = Besch&auml;ftigte am Arbeitsort (ohne gesperrte Zellen) minus am Wohnort.</div>
+				<div class="pl-foot">Daten: Bundesagentur f&uuml;r Arbeit, Statistik, Projekt <a href="https://bmdv.bund.de/SharedDocs/DE/Artikel/G/forschungsprojekt-verbindungen.html" target="_blank" style="color:inherit">VerBindungen</a> (BMDV; Aktualisierung 09/2026), Besch&auml;ftigte SvB + aGeB; Verwaltungsgrenzen &copy; GeoBasis-DE / BKG 2026 (VG250, dl-de/by-2-0). Die 1-km-Zellen sind &uuml;ber ihren Mittelpunkt der Verwaltungseinheit zugeordnet (Verbandsgemeinden, &Auml;mter, Samtgemeinden und amtsfreie Gemeinden). Str&ouml;me und Blasen beginnen und enden im Schwerpunkt der 1-km-Zellen der Einheit (gewichtet mit Wohnenden und Besch&auml;ftigten), nicht im Mittelpunkt der Fl&auml;che. Werte auf 10 gerundet, Relationen mit Geheimhaltung fehlen: die dokumentierten Relationen decken nur gut die H&auml;lfte der Besch&auml;ftigten ab, Fernrelationen fehlen eher. Saldo = Besch&auml;ftigte am Arbeitsort (ohne gesperrte Zellen) minus am Wohnort.</div>
 			</div>
 		</div>`;
 
@@ -239,7 +239,7 @@ the home-work relations of the 1 km data are summed per pair of Verbandsgemeinde
 			.view([51.2, 10.2], 6)
 			.require("../../ui/js/tools/tooltip_mustache.js")
 			.options({ camerahash: true, objectscaling: "dynamic", normalSizeScale: "2000000", dynamicScalePow: "2", panhidden: "false", basemapopacity: 0.8 })
-			.attribution('<span style="white-space:nowrap">Daten: <a class="ref" href="https://statistik.arbeitsagentur.de" target="_blank">Bundesagentur f&uuml;r Arbeit</a>, VerBindungen &middot; Grenzen: &copy; GeoBasis-DE / <a class="ref" href="https://gdz.bkg.bund.de" target="_blank">BKG</a> 2026</span>')
+			.attribution('<span style="white-space:nowrap">Daten: <a class="ref" href="https://statistik.arbeitsagentur.de" target="_blank">Bundesagentur f&uuml;r Arbeit</a>, <a class="ref" href="https://bmdv.bund.de/SharedDocs/DE/Artikel/G/forschungsprojekt-verbindungen.html" target="_blank">VerBindungen</a> &middot; Grenzen: &copy; GeoBasis-DE / <a class="ref" href="https://gdz.bkg.bund.de" target="_blank">BKG</a> 2026</span>')
 			.legend(legendHtml)
 			.layer(__kreise)
 			.layer(__saldo_choro)

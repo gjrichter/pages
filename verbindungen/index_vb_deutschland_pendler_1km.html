@@ -293,7 +293,7 @@ made from the BA data files Verflechtung_WO_AO_1km_SvBaGeB_PRdL_Final.csv and St
 					<label class="pl-row"><span>Arbeitsort (Ringe)</span><input type="checkbox" data-layer="empleo" disabled></label>
 					<label class="pl-row"><span title="Arbeitsort minus Wohnort">Saldo (Blasen)</span><input type="checkbox" data-layer="saldo" checked disabled></label>
 				</div>
-				<div class="pl-foot">Daten: Bundesagentur f&uuml;r Arbeit, Statistik, Projekt VerBindungen (Aktualisierung 09/2026), Besch&auml;ftigte SvB + aGeB, 1-km-Gitter. Werte auf 10 gerundet; Relationen mit Geheimhaltung (&bdquo;*&ldquo;, 13&nbsp;% der Zellpaare, vor allem weite Strecken) fehlen; gezeigt: Relationen ab 30 Pendlern oder ab 30 km. Zellen mit gesperrten Arbeitsorten: Saldo = 0.</div>
+				<div class="pl-foot">Daten: Bundesagentur f&uuml;r Arbeit, Statistik, Projekt <a href="https://bmdv.bund.de/SharedDocs/DE/Artikel/G/forschungsprojekt-verbindungen.html" target="_blank" style="color:inherit">VerBindungen</a> (BMDV; Aktualisierung 09/2026), Besch&auml;ftigte SvB + aGeB, 1-km-Gitter. Werte auf 10 gerundet; Relationen mit Geheimhaltung (&bdquo;*&ldquo;, 13&nbsp;% der Zellpaare, vor allem weite Strecken) fehlen; gezeigt: Relationen ab 30 Pendlern oder ab 30 km. Zellen mit gesperrten Arbeitsorten: Saldo = 0.</div>
 			</div>
 		</div>`;
 
@@ -319,7 +319,7 @@ made from the BA data files Verflechtung_WO_AO_1km_SvBaGeB_PRdL_Final.csv and St
 				panhidden: "false",
 				basemapopacity: 0.8
 			})
-			.attribution('<span style="white-space:nowrap">Daten: <a class="ref" href="https://statistik.arbeitsagentur.de" target="_blank">Bundesagentur f&uuml;r Arbeit</a>, VerBindungen</span>')
+			.attribution('<span style="white-space:nowrap">Daten: <a class="ref" href="https://statistik.arbeitsagentur.de" target="_blank">Bundesagentur f&uuml;r Arbeit</a>, <a class="ref" href="https://bmdv.bund.de/SharedDocs/DE/Artikel/G/forschungsprojekt-verbindungen.html" target="_blank">VerBindungen</a></span>')
 			.legend(legendHtml)
 			.layer(__celdas)
 			.layer(__arcs)
