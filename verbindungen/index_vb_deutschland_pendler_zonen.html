@@ -50,22 +50,23 @@ Flows, residents and jobs: the 2026 data set (Verflechtung_WO_AO_VZ, Statisch_WO
 			);
 
 		var arcMaxcharts = 20000;
-		var arcMinlength = 30;
-		var arcGrid = 6;
+		var arcMinKm = 0;  // shortest relation drawn, km between the zone centres
+		var arcGridKm = 0; // flows whose ends fall into the same cell of this size are bundled
 		var arcScale = 1;
 		var arcTheme = (styleName, tree) =>
 			ixmaps.layer("DE_VB_Zentren", layer => layer
 				.data({
 					name: "vb_od_zonen",
-					url: "vb_germany/od_zonen.csv", // home zone -> work zone, employees (SvB + aGeB), >= 20
+					url: "vb_germany/od_zonen.csv?v=km", // home zone -> work zone, employees (SvB + aGeB), >= 20
 					type: "csv"
 				})
 				.binding({ lookupfield: "origen", lookupfield2: "destino", value: "destino" })
-				.type(tree ? "CHART|CATEGORICAL|VECTOR|POINTER|DASH|BEZIER|GRADIENT|TREE|SIZE|AGGREGATE|FAST|SUM"
-				           : "CHART|CATEGORICAL|VECTOR|POINTER|BEZIER|DASH|SIZE|AGGREGATE|FAST|SUM")
+				.type(tree ? "CHART|CATEGORICAL|VECTOR|POINTER|DASH|BEZIER|GRADIENT|TREE|SIZE|AGGREGATE|RELOCATE|RECT|FAST|SUM"
+				           : "CHART|CATEGORICAL|VECTOR|POINTER|BEZIER|DASH|SIZE|AGGREGATE|RELOCATE|RECT|FAST|SUM")
 				.style(Object.assign({
 					units: "Pendler", valuedecimals: "0", scale: arcScale, sizefield: "viajes", valuescale: 1,
-					maxcharts: arcMaxcharts, minlength: arcMinlength, bothinview: "true", gridwidthpx: arcGrid,
+					maxcharts: arcMaxcharts, bothinview: "true", gridwidth: arcGridKm * 1000, // metres: the cells stay put at every zoom
+					
 					name: styleName, visible: tree ? "true" : "false"
 				}, tree ? {
 					colorscheme: ["7", "#e6f1f5", "#2b7a8f", "dynamic"],
@@ -89,42 +90,52 @@ Flows, residents and jobs: the 2026 data set (Verflechtung_WO_AO_VZ, Statisch_WO
 			.data({ name: "vb_zonen", url: "vb_germany/zonen.csv", type: "csv" })
 			.binding(Object.assign({ lookupfield: "id", value: valueField, title: "nombre" }, extra && extra.binding || {})));
 
-		var __dentro =
+		// bundled on the arcs' raster (agg), or one bubble per zone; the slider "Raster" = 0 shows the plain one
+		var dentroTheme = (agg) =>
 			ixmaps.layer("DE_VB_Zentren", layer => layer
 				.data({ name: "vb_zonen", url: "vb_germany/zonen.csv", type: "csv" })
 				.binding({ lookupfield: "id", value: "dentro", title: "nombre" })
-				.type("CHART|BUBBLE|SIZE|SUM|NOLEGEND")
+				.type(agg ? "CHART|BUBBLE|SIZE|AGGREGATE|RELOCATE|RECT|SUM|VALUES|NOLEGEND" : "CHART|BUBBLE|SIZE|SUM|VALUES|NOLEGEND")
 				.style({ colorscheme: ["none"], units: "Pendler", valuedecimals: "0", normalsizevalue: 300000, sizepow: 2, scale: 1,
-					linecolor: ["#2b7a8f"], linewidth: 2, valuescale: 1, name: "vb_dentro" })
+					linecolor: ["#2b7a8f"], linewidth: 2, valuescale: 1, name: agg ? "vb_dentro" : "vb_dentro_plain", minvaluesize: 7,
+					gridwidth: agg ? arcGridKm * 1000 : undefined, visible: (agg === (arcGridKm > 0)) ? "true" : "false" })
 				.meta({
 					title: "Pendler <b>innerhalb der Zone</b>",
 					snippet: "Wohn- und Arbeitsort in derselben Zone",
 					splash: "... lese die Zonentabelle ...",
-					tooltip: "<div style='white-space:nowrap'>{{theme.title}}<hr><h3><big>{{nombre}}<br><b>{{theme.item.value}}</b></big> Pendler</h3></div>"
+					tooltip: agg ? "<div style='white-space:nowrap'>{{theme.title}}<hr><h3><big><b>{{theme.item.value}}</b></big><br><small>Summe der Zonen in der Rasterzelle ({{theme.item.count}})</small></h3></div>"
+						: "<div style='white-space:nowrap'>{{theme.title}}<hr><h3><big>{{nombre}}<br><b>{{theme.item.value}}</b></big> Pendler</h3></div>"
 				})
 			);
+		var __dentro = dentroTheme(true);
+		var __dentro_plain = dentroTheme(false);
 
-		var __saldo =
+		// bundled on the arcs' raster (agg), or one bubble per zone; the slider "Raster" = 0 shows the plain one
+		var saldoTheme = (agg) =>
 			ixmaps.layer("DE_VB_Zentren", layer => layer
 				.data({ name: "vb_zonen", url: "vb_germany/zonen.csv", type: "csv" })
 				.binding({ lookupfield: "id", value: "saldo", title: "nombre" })
-				.type("CHART|BUBBLE|SIZE|FAST|NEGATIVEISVALUE|NOLEGEND")
+				.type(agg ? "CHART|BUBBLE|SIZE|FAST|NEGATIVEISVALUE|AGGREGATE|RELOCATE|RECT|SUM|VALUES|NOLEGEND" : "CHART|BUBBLE|SIZE|FAST|NEGATIVEISVALUE|VALUES|NOLEGEND")
 				.style({ colorscheme: ["#e0664f", "#3aa57f"], rangecentervalue: 0, fillopacity: 0.7, units: "Besch.", valuedecimals: "0",
-					normalsizevalue: 300000, sizepow: 2, scale: 1, linewidth: 2, name: "vb_saldo" })
+					normalsizevalue: 300000, sizepow: 2, scale: 1, linewidth: 2, name: agg ? "vb_saldo" : "vb_saldo_plain", minvaluesize: 7,
+					gridwidth: agg ? arcGridKm * 1000 : undefined, visible: (agg === (arcGridKm > 0)) ? "true" : "false" })
 				.meta({
 					title: "<b>Saldo</b> Arbeitsort &minus; Wohnort",
 					snippet: "Besch&auml;ftigte am Arbeitsort minus am Wohnort",
 					splash: "... lese die Zonentabelle ...",
-					tooltip: "<div style='white-space:nowrap'>{{theme.title}}<hr><h3>{{nombre}}<br><big><b>{{theme.item.value}}</b></big><br><small>{{emp}} am Arbeitsort &middot; {{res}} am Wohnort</small></h3></div>"
+					tooltip: agg ? "<div style='white-space:nowrap'>{{theme.title}}<hr><h3><big><b>{{theme.item.value}}</b></big><br><small>Summe der Zonen in der Rasterzelle ({{theme.item.count}})</small></h3></div>"
+						: "<div style='white-space:nowrap'>{{theme.title}}<hr><h3>{{nombre}}<br><big><b>{{theme.item.value}}</b></big><br><small>{{emp}} am Arbeitsort &middot; {{res}} am Wohnort</small></h3></div>"
 				})
 			);
+		var __saldo = saldoTheme(true);
+		var __saldo_plain = saldoTheme(false);
 
 		var __saldo_choro =
 			ixmaps.layer("DE_VB_Zonen", layer => layer
 				.data({ name: "vb_zonen", url: "vb_germany/zonen.csv", type: "csv" })
 				.binding({ lookupfield: "id", value: "saldo", value100: "res" })
 				.type("CHOROPLETH|QUANTILE|DOPACITYMINMAX|NOLEGEND")
-				.style({ colorscheme: ["7", "#e0664f", "#3aa57f"], fillopacity: 0.85, units: "Besch.", valuedecimals: "0", dopacitypow:"3", dopacityscale:"0.3",
+				.style({ colorscheme: ["7", "#e0664f", "#3aa57f"], fillopacity: 0.85, units: "Besch.", valuedecimals: "0", dopacitypow:"3", dopacityscale:"0.5",
 					name: "vb_saldo_choro", visible: "false" })
 				.meta({
 					title: "<b>Saldo</b> Arbeitsort &minus; Wohnort",
@@ -218,12 +229,13 @@ Flows, residents and jobs: the 2026 data set (Verflechtung_WO_AO_VZ, Statisch_WO
 						<label class="pl-row" title="welche Besch&auml;ftigten die Str&ouml;me zeigen; Ringe und Saldo bleiben bei allen"><span>Gruppe</span><select id="arcs_group" disabled style="pointer-events:all;font:inherit;padding:2px 6px;border-radius:8px;border:1px solid var(--pl-line);background:#fff;color:var(--pl-ink)"><option value="viajes">alle</option><option value="w">Frauen</option><option value="m">M&auml;nner</option><option value="u25">unter 25</option><option value="a25">25 bis 45</option><option value="a45">45 bis 67</option><option value="a67">67 und &auml;lter</option><option value="vz">Vollzeit</option><option value="tz">Teilzeit</option><option value="prod">Produktion</option><option value="dl">Dienstleistung</option><option value="azubi">Azubis</option></select></label>
 						<label class="pl-row"><span>Animiert</span><input type="checkbox" id="arcs_dash" checked disabled></label>
 						<div class="pl-row"><span>Max. Str&ouml;me</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_maxcharts" min="1" max="5" step="0.02" disabled><output id="arcs_maxcharts_value"></output></span></div>
-						<div class="pl-row" title="k&uuml;rzeste gezeichnete Relation in Bildschirm-px"><span>Min. L&auml;nge</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_minlength" min="0" max="300" step="5" disabled><output id="arcs_minlength_value"></output></span></div>
-						<div class="pl-row" title="Relationen zwischen denselben zwei Bildschirmzellen dieser Breite (px) werden zusammengefasst"><span>B&uuml;ndeln</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_grid" min="0" max="60" step="1" disabled><output id="arcs_grid_value"></output></span></div>
-						<div class="pl-row"><span>Gr&ouml;&szlig;e</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_size" min="0.2" max="3" step="0.05" disabled><output id="arcs_size_value"></output></span></div>
+						<div class="pl-row" title="k&uuml;rzeste gezeichnete Relation, Luftlinie zwischen den Zonenschwerpunkten"><span>Min. L&auml;nge</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_minkm" min="0" max="200" step="5" disabled><output id="arcs_minkm_value"></output></span></div>
+						<div class="pl-row" title="Relationen zwischen denselben zwei Bildschirmzellen dieser Breite (px) werden zusammengefasst"><span>B&uuml;ndeln</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_gridkm" min="0" max="30" step="0.5" disabled><output id="arcs_gridkm_value"></output></span></div>
+						<div class="pl-row" title="Linienst&auml;rke der Pendlerstr&ouml;me"><span>Linienst&auml;rke</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_size" min="0.2" max="3" step="0.05" disabled><output id="arcs_size_value"></output></span></div>
 					</div>
 					<label class="pl-row"><span>Innerhalb der Zone</span><input type="checkbox" data-layer="dentro" disabled></label>
 					<label class="pl-row"><span title="Arbeitsort minus Wohnort">Saldo (Blasen)</span><input type="checkbox" data-layer="saldo" checked disabled></label>
+					<div class="pl-row" title="Gr&ouml;&szlig;e der Blasen und Ringe"><span>Blasengr&ouml;&szlig;e</span><span class="pl-range" style="width:55%"><input type="range" id="bubble_size" min="0.2" max="3" step="0.05" disabled><output id="bubble_size_value"></output></span></div>
 					<label class="pl-row"><span title="Arbeitsort minus Wohnort">Saldo (Fl&auml;chen)</span><input type="checkbox" data-layer="saldo_choro" disabled></label>
 				</div>
 				<div class="pl-foot">Daten: Bundesagentur f&uuml;r Arbeit, Statistik, Projekt <a href="https://bmdv.bund.de/SharedDocs/DE/Artikel/G/forschungsprojekt-verbindungen.html" target="_blank" style="color:inherit">VerBindungen</a> (BMDV; Aktualisierung 09/2026), Besch&auml;ftigte SvB + aGeB; Zonengrenzen: VerBindungen-Zellen (Datensatz 2019), Gemeindenamen &copy; GeoBasis-DE / BKG 2026. Pendlerstr&ouml;me ab 20 Pendlern (94&nbsp;% der Pendler zwischen den Zonen), Werte auf 10 gerundet. Str&ouml;me und Blasen beginnen und enden im Schwerpunkt der 1-km-Zellen der Zone (gewichtet mit Wohnenden und Besch&auml;ftigten). Saldo = Besch&auml;ftigte am Arbeitsort minus am Wohnort. Die Gruppenauswahl wirkt nur auf die Pendlerstr&ouml;me (Relationen ab 20 Pendlern insgesamt).</div>
@@ -236,7 +248,7 @@ Flows, residents and jobs: the 2026 data set (Verflechtung_WO_AO_VZ, Statisch_WO
 			map
 			.view([51.13869, 11.92452], 6.47)
 			.require("../../ui/js/tools/tooltip_mustache.js")
-			.options({ camerahash: true, objectscaling: "dynamic", normalSizeScale: "2000000", dynamicScalePow: "2", panhidden: "false", basemapopacity: 0.8 })
+			.options({ camerahash: true, objectscaling: "dynamic", normalSizeScale: "2000000", dynamicScalePow: "3", panhidden: "false", basemapopacity: 0.8 })
 			.attribution('<span style="white-space:nowrap">Daten: <a class="ref" href="https://statistik.arbeitsagentur.de" target="_blank">Bundesagentur f&uuml;r Arbeit</a>, <a class="ref" href="https://bmdv.bund.de/SharedDocs/DE/Artikel/G/forschungsprojekt-verbindungen.html" target="_blank">VerBindungen</a> &middot; Namen: &copy; GeoBasis-DE / <a class="ref" href="https://gdz.bkg.bund.de" target="_blank">BKG</a> 2026</span>')
 			.legend(legendHtml)
 			.layer(__kreise)
@@ -245,7 +257,9 @@ Flows, residents and jobs: the 2026 data set (Verflechtung_WO_AO_VZ, Statisch_WO
 			.layer(__arcs)
 			.layer(__arcs_plain)
 			.layer(__dentro)
+			.layer(__dentro_plain)
 			.layer(__saldo)
+			.layer(__saldo_plain)
 		);
 
 		document.addEventListener("click", function(e) {
@@ -255,15 +269,38 @@ Flows, residents and jobs: the 2026 data set (Verflechtung_WO_AO_VZ, Statisch_WO
 
 		map.then(function(api) {
 			var legendInput = function(id) { return document.getElementById(id); };
-			var state = { arcsOn: true, tree: true, dentro: false, saldo: true, saldo_choro: false };
+			var state = { arcsOn: true, tree: true, dentro: false, saldo: true, saldo_choro: false, bubbleAgg: arcGridKm > 0 };
 			var applyVisibility = function() {
 				api.setThemeVisible("vb_flujos", state.arcsOn && state.tree);
 				api.setThemeVisible("vb_flujos_simples", state.arcsOn && !state.tree);
-				api.setThemeVisible("vb_dentro", state.dentro);
+				api.setThemeVisible("vb_dentro", state.dentro && state.bubbleAgg);
+				api.setThemeVisible("vb_dentro_plain", state.dentro && !state.bubbleAgg);
 				api.setThemeVisible("vb_saldo_choro", state.saldo_choro);
-				api.setThemeVisible("vb_saldo", state.saldo);
+				api.setThemeVisible("vb_saldo", state.saldo && state.bubbleAgg);
+				api.setThemeVisible("vb_saldo_plain", state.saldo && !state.bubbleAgg);
 			};
 			var arcsStyle = function(kv) { ["vb_flujos", "vb_flujos_simples"].forEach(function(n) { api.changeThemeStyle(n, kv, "set"); }); };
+			// group and minimum distance are one data filter
+			var arcsFilter = function() {
+				var g = legendInput("arcs_group").value, km = Number(legendInput("arcs_minkm").value), c = [];
+				if (g !== "viajes") c.push('"' + g + '" > "0"');
+				if (km > 0) c.push('"km" >= "' + km + '"');
+				["vb_flujos", "vb_flujos_simples"].forEach(function(n) {
+					if (c.length) api.changeThemeStyle(n, "filter:WHERE " + c.join(" AND "), "set");
+					else api.changeThemeStyle(n, "filter", "remove");
+				});
+			};
+			// the raster is style gridwidth, in metres: the engine keeps its cells at every zoom (0 = no grid)
+			var gridApplied = arcGridKm * 1000;
+			var arcsGridApply = function() {
+				var m = Number(legendInput("arcs_gridkm").value) * 1000;
+				if (m === gridApplied) return;
+				gridApplied = m;
+				state.bubbleAgg = m > 0;
+				applyVisibility();
+				if (m > 0) { arcsStyle("gridwidth:" + m); ["vb_dentro", "vb_saldo"].forEach(function(n) { api.changeThemeStyle(n, "gridwidth:" + m, "set"); }); }
+				else ["vb_flujos", "vb_flujos_simples"].forEach(function(n) { api.changeThemeStyle(n, "gridwidth", "remove"); });
+			};
 			var timers = {};
 			var debounced = function(key, fn) { clearTimeout(timers[key]); timers[key] = setTimeout(fn, 150); };
 			var inLegend = function(e) { return e.target.closest && e.target.closest(".pl-legend"); };
@@ -287,34 +324,36 @@ Flows, residents and jobs: the 2026 data set (Verflechtung_WO_AO_VZ, Statisch_WO
 					// the flows' size is the chosen group's column; flows without anybody of that group are filtered out
 					var g = e.target.value;
 					arcsStyle("sizefield:" + g);
-					["vb_flujos", "vb_flujos_simples"].forEach(function(n) {
-						if (g === "viajes") api.changeThemeStyle(n, "filter", "remove");
-						else api.changeThemeStyle(n, 'filter:WHERE "' + g + '" > "0"', "set");
-					});
+					arcsFilter();
 					return;
 				}
 				var id = e.target.id, v = Number(e.target.value);
 				if (id === "arcs_maxcharts") { var n = Math.round(Math.pow(10, v)); legendInput("arcs_maxcharts_value").textContent = n; debounced(id, function() { arcsStyle("maxcharts:" + n); }); }
+				else if (id === "bubble_size") { legendInput("bubble_size_value").textContent = v.toFixed(2); debounced(id, function() { ["vb_dentro", "vb_dentro_plain", "vb_saldo", "vb_saldo_plain"].forEach(function(n) { api.changeThemeStyle(n, "scale:" + v, "set"); }); }); }
 				else if (id === "arcs_size") { legendInput("arcs_size_value").textContent = v.toFixed(2); debounced(id, function() { arcsStyle("scale:" + v); }); }
-				else if (id === "arcs_minlength") { legendInput("arcs_minlength_value").textContent = v + " px"; debounced(id, function() { arcsStyle("minlength:" + v); }); }
-				else if (id === "arcs_grid") { legendInput("arcs_grid_value").textContent = v + " px"; debounced(id, function() { arcsStyle("gridwidthpx:" + v); }); }
+				else if (id === "arcs_minkm") { legendInput("arcs_minkm_value").textContent = v + " km"; debounced(id, arcsFilter); }
+				else if (id === "arcs_gridkm") { legendInput("arcs_gridkm_value").textContent = v + " km"; debounced(id, arcsGridApply); }
 			});
 			legendInput("arcs_maxcharts").value = Math.log10(arcMaxcharts);
 			legendInput("arcs_maxcharts_value").textContent = arcMaxcharts;
-			legendInput("arcs_minlength").value = arcMinlength;
-			legendInput("arcs_minlength_value").textContent = arcMinlength + " px";
-			legendInput("arcs_grid").value = arcGrid;
-			legendInput("arcs_grid_value").textContent = arcGrid + " px";
+			legendInput("arcs_minkm").value = arcMinKm;
+			legendInput("arcs_minkm_value").textContent = arcMinKm + " km";
+			legendInput("arcs_gridkm").value = arcGridKm;
+			legendInput("arcs_gridkm_value").textContent = arcGridKm + " km";
 			legendInput("arcs_size").value = arcScale;
 			legendInput("arcs_size_value").textContent = arcScale.toFixed(2);
+			legendInput("bubble_size").value = 1;
+			legendInput("bubble_size_value").textContent = "1.00";
 			applyVisibility();
+			arcsFilter();
+			arcsGridApply();
 			document.querySelectorAll(".pl-legend input, .pl-legend select, .pl-legend button[data-arcs]").forEach(function(box) { box.disabled = false; });
 
 			// URL persistence: the legend's controls are kept in the hash, next to the camera the engine writes itself
 			// (options camerahash -> #cam=lat,lng,zoom,pitch,bearing). A link reopens the view and the settings:
-			// #cam=50.3,9,9&arcs=plain&dash=0&maxc=3.4&minl=30&grid=6&lw=0.6&ly_saldo=0 ...
+			// #cam=50.3,9,9&arcs=plain&dash=0&maxc=3.4&minkm=15&gridkm=3&lw=0.6&ly_saldo=0 ...
 			(function() {
-				var KEYS = { arcs_on: "flows", arcs_dash: "dash", arcs_group: "gr", arcs_maxcharts: "maxc", arcs_minlength: "minl", arcs_grid: "grid", arcs_size: "lw", bubble_size: "bs" };
+				var KEYS = { arcs_on: "flows", arcs_dash: "dash", arcs_group: "gr", arcs_maxcharts: "maxc", arcs_minkm: "minkm", arcs_gridkm: "gridkm", arcs_size: "lw", bubble_size: "bs" };
 				var legend = document.querySelector(".pl-legend");
 				if (!legend) return;
 				var items = [];

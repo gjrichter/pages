@@ -58,16 +58,15 @@ made from the BA data files Verflechtung_WO_AO_1km_SvBaGeB_PRdL_Final.csv and St
 		// ---------------------------------------------------
 
 		var arcMaxcharts = 20000; // the most flows drawn in the view (the biggest ones)
-		var arcMinlength = 40;    // the shortest flow drawn, in px on the screen
-		var arcGrid = 0;          // the common raster of arcs and bubbles: flows between the same two cells, and bubbles inside the same cell, of this many px are merged (0 = off); the slider "Raster" changes it
+		var arcMinKm = 0;         // the shortest flow drawn, in km between the two cell centres (column "km")
+		var arcGridKm = 0;        // the common raster of arcs and bubbles in km (0 = off); the slider "Raster" changes it
 		var arcScale = 1;
-		var bubbleGrid = arcGrid; // the bubbles use the same raster
-		var bubbleScale = 1;      // the size of the bubbles; the slider "Blasengröße" changes it
+		var bubbleScale = 0.5;    // the size of the bubbles; the slider "Blasengröße" changes it
 		var arcTheme = (styleName, tree) =>
 			ixmaps.layer("DE_Zellen_1km", layer => layer
 				.data({
 					name: "vb_flujos",
-					url: "vb_germany/flujos.csv", // home cell -> work cell, employees (SvB + aGeB), rounded to 10; flows >= 30, or >= 30 km
+					url: "vb_germany/flujos.csv?v=km", // home cell -> work cell, employees (SvB + aGeB), rounded to 10; flows >= 30, or >= 30 km
 					type: "csv"
 				})
 				.binding({
@@ -75,8 +74,8 @@ made from the BA data files Verflechtung_WO_AO_1km_SvBaGeB_PRdL_Final.csv and St
 					lookupfield2: "destino",
 					value: "destino"
 				})
-				.type(tree ? "CHART|CATEGORICAL|VECTOR|POINTER|DASH|BEZIER|GRADIENT|TREE|SIZE|AGGREGATE|FAST|SUM"
-				           : "CHART|CATEGORICAL|VECTOR|POINTER|BEZIER|DASH|SIZE|AGGREGATE|FAST|SUM")
+				.type(tree ? "CHART|CATEGORICAL|VECTOR|POINTER|DASH|BEZIER|GRADIENT|TREE|SIZE|AGGREGATE|RELOCATE|RECT|FAST|SUM"
+				           : "CHART|CATEGORICAL|VECTOR|POINTER|BEZIER|DASH|SIZE|AGGREGATE|RELOCATE|RECT|FAST|SUM")
 				.style(Object.assign({
 					units: "Pendler",
 					valuedecimals: "0",
@@ -84,9 +83,7 @@ made from the BA data files Verflechtung_WO_AO_1km_SvBaGeB_PRdL_Final.csv and St
 					sizefield: "viajes",
 					valuescale: 1,
 					maxcharts: arcMaxcharts,
-					minlength: arcMinlength,
 					bothinview: "true",
-					gridwidthpx: arcGrid,
 					name: styleName,
 					visible: tree ? "true" : "false"
 				}, tree ? {
@@ -139,7 +136,7 @@ made from the BA data files Verflechtung_WO_AO_1km_SvBaGeB_PRdL_Final.csv and St
 					value: "emp",
 					title: "id"
 				})
-				.type(agg ? "CHART|BUBBLE|SIZE|AGGREGATE|SUM|NOLEGEND" : "CHART|BUBBLE|SIZE|SUM|NOLEGEND") // the type can not change at runtime: the aggregated and the plain variant are both defined, the slider "Blasen bündeln" = 0 shows the plain one
+				.type(agg ? "CHART|BUBBLE|SIZE|AGGREGATE|RELOCATE|RECT|SUM|NOLEGEND" : "CHART|BUBBLE|SIZE|SUM|NOLEGEND") // the type can not change at runtime: the aggregated and the plain variant are both defined, the slider "Blasen bündeln" = 0 shows the plain one
 				.style({
 					colorscheme: ["none"],
 					units: "Besch.",
@@ -150,9 +147,8 @@ made from the BA data files Verflechtung_WO_AO_1km_SvBaGeB_PRdL_Final.csv and St
 					linecolor: ["#2b7a8f"],
 					linewidth: 2,
 					valuescale: 1,
-					gridwidthpx: bubbleGrid, // the bubbles of the cells inside the same screen cell of this many px are merged (sizes summed); zooming in splits them
 					name: agg ? "vb_empleo" : "vb_empleo_plain",
-					visible: (agg === (bubbleGrid > 0)) ? "true" : "false" // the variant that matches the raster starts shown
+					visible: (agg === (arcGridKm > 0)) ? "true" : "false" // the variant that matches the raster starts shown
 				})
 				.meta({
 					title: "Besch&auml;ftigte <b>am Arbeitsort</b>",
@@ -176,7 +172,7 @@ made from the BA data files Verflechtung_WO_AO_1km_SvBaGeB_PRdL_Final.csv and St
 					value: "saldo",
 					title: "id"
 				})
-				.type(agg ? "CHART|BUBBLE|SIZE|FAST|NEGATIVEISVALUE|AGGREGATE|SUM|NOLEGEND" : "CHART|BUBBLE|SIZE|FAST|NEGATIVEISVALUE|NOLEGEND")
+				.type(agg ? "CHART|BUBBLE|SIZE|FAST|NEGATIVEISVALUE|AGGREGATE|RELOCATE|RECT|SUM|NOLEGEND" : "CHART|BUBBLE|SIZE|FAST|NEGATIVEISVALUE|NOLEGEND")
 				.style({
 					colorscheme: ["#e0664f", "#3aa57f"],
 					rangecentervalue: 0,
@@ -187,9 +183,8 @@ made from the BA data files Verflechtung_WO_AO_1km_SvBaGeB_PRdL_Final.csv and St
 					sizepow: 2,
 					scale: bubbleScale,
 					linewidth: 2,
-					gridwidthpx: bubbleGrid,
 					name: agg ? "vb_saldo" : "vb_saldo_plain",
-					visible: (agg === (bubbleGrid > 0)) ? "true" : "false" // the variant that matches the raster starts shown
+					visible: (agg === (arcGridKm > 0)) ? "true" : "false" // the variant that matches the raster starts shown
 				})
 				.meta({
 					title: "<b>Saldo</b> Arbeitsort &minus; Wohnort",
@@ -285,10 +280,10 @@ made from the BA data files Verflechtung_WO_AO_1km_SvBaGeB_PRdL_Final.csv and St
 						<div class="pl-row"><span>Bögen</span><span class="pl-seg" role="group" aria-label="arcs"><button type="button" data-arcs="tree" class="pl-on" disabled>Baum</button><button type="button" data-arcs="plain" disabled>einzeln</button></span></div>
 						<label class="pl-row"><span>Animiert</span><input type="checkbox" id="arcs_dash" checked disabled></label>
 						<div class="pl-row"><span>Max. Str&ouml;me</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_maxcharts" min="1" max="5" step="0.02" disabled><output id="arcs_maxcharts_value"></output></span></div>
-						<div class="pl-row" title="k&uuml;rzeste gezeichnete Relation in Bildschirm-px"><span>Min. L&auml;nge</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_minlength" min="0" max="300" step="5" disabled><output id="arcs_minlength_value"></output></span></div>
+						<div class="pl-row" title="k&uuml;rzeste gezeichnete Relation in km (Luftlinie)"><span>Min. L&auml;nge</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_minkm" min="0" max="200" step="5" disabled><output id="arcs_minkm_value"></output></span></div>
 						<div class="pl-row" title="Linienst&auml;rke der Pendlerstr&ouml;me"><span>Linienst&auml;rke</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_size" min="0.2" max="3" step="0.05" disabled><output id="arcs_size_value"></output></span></div>
 					</div>
-					<div class="pl-row" title="Raster: Pendlerstr&ouml;me und Blasen innerhalb derselben Bildschirmzelle dieser Breite (px) werden zusammengefasst; 0 = keine"><span>Raster (B&uuml;ndeln)</span><span class="pl-range" style="width:55%"><input type="range" id="arcs_grid" min="0" max="60" step="1" disabled><output id="arcs_grid_value"></output></span></div>
+					<div class="pl-row" title="Raster: Pendlerstr&ouml;me und Blasen innerhalb derselben Rasterzelle dieser Breite (km) werden zusammengefasst; 0 = keine"><span>Raster (B&uuml;ndeln)</span><span class="pl-range" style="width:55%"><input type="range" id="arcs_gridkm" min="0" max="30" step="0.5" disabled><output id="arcs_gridkm_value"></output></span></div>
 					<div class="pl-row" title="Gr&ouml;&szlig;e der Blasen und Ringe"><span>Blasengr&ouml;&szlig;e</span><span class="pl-range" style="width:55%"><input type="range" id="bubble_size" min="0.2" max="3" step="0.05" disabled><output id="bubble_size_value"></output></span></div>
 					<label class="pl-row"><span>Arbeitsort (Ringe)</span><input type="checkbox" data-layer="empleo" disabled></label>
 					<label class="pl-row"><span title="Arbeitsort minus Wohnort">Saldo (Blasen)</span><input type="checkbox" data-layer="saldo" checked disabled></label>
@@ -337,7 +332,7 @@ made from the BA data files Verflechtung_WO_AO_1km_SvBaGeB_PRdL_Final.csv and St
 
 		map.then(function(api) {
 			var legendInput = function(id) { return document.getElementById(id); };
-			var state = { arcsOn: true, tree: true, empleo: false, saldo: true, bubbleAgg: bubbleGrid > 0 };
+			var state = { arcsOn: true, tree: true, empleo: false, saldo: true, bubbleAgg: arcGridKm > 0 };
 			var applyVisibility = function() {
 				api.setThemeVisible("vb_flujos", state.arcsOn && state.tree);
 				api.setThemeVisible("vb_flujos_simples", state.arcsOn && !state.tree);
@@ -349,6 +344,31 @@ made from the BA data files Verflechtung_WO_AO_1km_SvBaGeB_PRdL_Final.csv and St
 			var arcsStyle = function(kv) { ["vb_flujos", "vb_flujos_simples"].forEach(function(n) { api.changeThemeStyle(n, kv, "set"); }); };
 			var timers = {};
 			var debounced = function(key, fn) { clearTimeout(timers[key]); timers[key] = setTimeout(fn, 150); };
+			var arcsFilter = function() {
+				["vb_flujos", "vb_flujos_simples"].forEach(function(n) {
+					if (arcMinKm > 0) api.changeThemeStyle(n, 'filter:WHERE "km" >= "' + arcMinKm + '"', "set");
+					else api.changeThemeStyle(n, "filter", "remove");
+				});
+			};
+			// the raster is style gridwidth, in metres: the engine keeps its cells at every zoom (0 = no grid)
+			var plainBundled = false, gridM = 0;
+			var gridApply = function() {
+				var m = arcGridKm * 1000, on = m > 0;
+				state.bubbleAgg = on;
+				applyVisibility();
+				if (m !== gridM) {
+					gridM = m;
+					if (on) { arcsStyle("gridwidth:" + m); ["vb_empleo", "vb_saldo"].forEach(function(n) { api.changeThemeStyle(n, "gridwidth:" + m, "set"); }); }
+					else ["vb_flujos", "vb_flujos_simples"].forEach(function(n) { api.changeThemeStyle(n, "gridwidth", "remove"); });
+				}
+				// single arcs: the fixed normal size fits single relations; bundles are far bigger, so with the raster on
+				// the widths relate to the biggest bundle (the engine's default without normalsizevalue)
+				if (on !== plainBundled) {
+					plainBundled = on;
+					if (plainBundled) { api.changeThemeStyle("vb_flujos_simples", "normalsizevalue", "remove"); api.changeThemeStyle("vb_flujos_simples", "markersize:0.4", "set"); }
+					else { api.changeThemeStyle("vb_flujos_simples", "normalsizevalue:1500", "set"); api.changeThemeStyle("vb_flujos_simples", "markersize", "remove"); }
+				}
+			};
 			var inLegend = function(e) { return e.target.closest && e.target.closest(".pl-legend"); };
 			document.addEventListener("change", function(e) {
 				if (!inLegend(e)) return;
@@ -369,16 +389,16 @@ made from the BA data files Verflechtung_WO_AO_1km_SvBaGeB_PRdL_Final.csv and St
 				var id = e.target.id, v = Number(e.target.value);
 				if (id === "arcs_maxcharts") { var n = Math.round(Math.pow(10, v)); legendInput("arcs_maxcharts_value").textContent = n; debounced(id, function() { arcsStyle("maxcharts:" + n); }); }
 				else if (id === "arcs_size") { legendInput("arcs_size_value").textContent = v.toFixed(2); debounced(id, function() { arcsStyle("scale:" + v); }); }
-				else if (id === "arcs_minlength") { legendInput("arcs_minlength_value").textContent = v + " px"; debounced(id, function() { arcsStyle("minlength:" + v); }); }
+				else if (id === "arcs_minkm") { arcMinKm = v; legendInput("arcs_minkm_value").textContent = v + " km"; debounced(id, arcsFilter); }
 				else if (id === "bubble_size") { legendInput("bubble_size_value").textContent = v.toFixed(2); debounced(id, function() { ["vb_empleo", "vb_empleo_plain", "vb_saldo", "vb_saldo_plain"].forEach(function(n) { api.changeThemeStyle(n, "scale:" + v, "set"); }); }); }
-				else if (id === "arcs_grid") { legendInput("arcs_grid_value").textContent = v + " px"; state.bubbleAgg = v > 0; applyVisibility(); debounced(id, function() { arcsStyle("gridwidthpx:" + v); if (v > 0) ["vb_empleo", "vb_saldo"].forEach(function(n) { api.changeThemeStyle(n, "gridwidthpx:" + v, "set"); }); }); }
+				else if (id === "arcs_gridkm") { arcGridKm = v; legendInput("arcs_gridkm_value").textContent = v + " km"; debounced(id, gridApply); }
 			});
 			legendInput("arcs_maxcharts").value = Math.log10(arcMaxcharts);
 			legendInput("arcs_maxcharts_value").textContent = arcMaxcharts;
-			legendInput("arcs_minlength").value = arcMinlength;
-			legendInput("arcs_minlength_value").textContent = arcMinlength + " px";
-			legendInput("arcs_grid").value = arcGrid;
-			legendInput("arcs_grid_value").textContent = arcGrid + " px";
+			legendInput("arcs_minkm").value = arcMinKm;
+			legendInput("arcs_minkm_value").textContent = arcMinKm + " km";
+			legendInput("arcs_gridkm").value = arcGridKm;
+			legendInput("arcs_gridkm_value").textContent = arcGridKm + " km";
 			legendInput("bubble_size").value = bubbleScale;
 			legendInput("bubble_size_value").textContent = bubbleScale.toFixed(2);
 			legendInput("arcs_size").value = arcScale;
@@ -388,9 +408,9 @@ made from the BA data files Verflechtung_WO_AO_1km_SvBaGeB_PRdL_Final.csv and St
 
 			// URL persistence: the legend's controls are kept in the hash, next to the camera the engine writes itself
 			// (options camerahash -> #cam=lat,lng,zoom,pitch,bearing). A link reopens the view and the settings:
-			// #cam=50.3,9,9&arcs=plain&dash=0&maxc=3.4&minl=30&grid=6&lw=0.6&ly_saldo=0 ...
+			// #cam=50.3,9,9&arcs=plain&dash=0&maxc=3.4&minkm=30&gridkm=3&lw=0.6&ly_saldo=0 ...
 			(function() {
-				var KEYS = { arcs_on: "flows", arcs_dash: "dash", arcs_maxcharts: "maxc", arcs_minlength: "minl", arcs_grid: "grid", arcs_size: "lw", bubble_size: "bs" };
+				var KEYS = { arcs_on: "flows", arcs_dash: "dash", arcs_maxcharts: "maxc", arcs_minkm: "minkm", arcs_gridkm: "gridkm", arcs_size: "lw", bubble_size: "bs" };
 				var legend = document.querySelector(".pl-legend");
 				if (!legend) return;
 				var items = [];
@@ -437,6 +457,8 @@ made from the BA data files Verflechtung_WO_AO_1km_SvBaGeB_PRdL_Final.csv and St
 				window.addEventListener("hashchange", restore); // a pasted link, the back button
 				restore();
 			})();
+			arcsFilter();
+			gridApply();
 		});
 
 	</script>
