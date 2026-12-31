@@ -217,6 +217,7 @@ the home-work relations of the 1 km data are summed per pair of Gemeinden. Data 
 				<div class="pl-tools">
 					<label class="pl-row"><span>Pendlerstr&ouml;me</span><input type="checkbox" id="arcs_on" checked disabled></label>
 					<div class="pl-nested">
+						<div id="sel_box" style="font-size:12.5px;line-height:1.4;margin:2px 0 6px">Auswahl per Klick wird geladen &hellip;</div>
 						<div class="pl-row"><span>B&ouml;gen</span><span class="pl-seg" role="group" aria-label="arcs"><button type="button" data-arcs="tree" class="pl-on" disabled>Baum</button><button type="button" data-arcs="plain" disabled>einzeln</button></span></div>
 						<label class="pl-row"><span>Animiert</span><input type="checkbox" id="arcs_dash" checked disabled></label>
 						<div class="pl-row"><span>Max. Str&ouml;me</span><span class="pl-range" style="width:62%"><input type="range" id="arcs_maxcharts" min="1" max="5" step="0.02" disabled><output id="arcs_maxcharts_value"></output></span></div>
@@ -266,6 +267,105 @@ the home-work relations of the 1 km data are summed per pair of Gemeinden. Data 
 				api.setThemeVisible("vb_saldo", state.saldo);
 			};
 			var arcsStyle = function(kv) { ["vb_flujos", "vb_flujos_simples"].forEach(function(n) { api.changeThemeStyle(n, kv, "set"); }); };
+			// with a unit selected, the bubbles show only it and the places it has a drawn flow with
+			var flows = null, placesApplied = "";   // flows: the lines of od_kombi.csv (origen,destino,viajes,km)
+			var placesFilter = function() {
+				var f = "";
+				if (selected && flows) {
+					var near = {};
+					near[selected] = true;
+					flows.forEach(function(line) {
+						var c = line.split(",");
+						if (c[0] === selected || c[1] === selected) near[c[0]] = near[c[1]] = true;
+					});
+					f = 'WHERE id == "^(' + Object.keys(near).join("|") + ')$"';
+				}
+				if (f === placesApplied) return;
+				placesApplied = f;
+				["vb_saldo", "vb_dentro"].forEach(function(n) {
+					if (f) api.changeThemeStyle(n, "filter:" + f, "set");
+					else api.changeThemeStyle(n, "filter", "remove");
+				});
+			};
+			var arcsFilter = function() {
+				// "from or to the selected unit": the filter grammar has no OR, so a pattern over the whole row
+				// ("*" = the cells joined with "|", origen and destino first; "==" is matched as a pattern, "=" would not be)
+				["vb_flujos", "vb_flujos_simples"].forEach(function(n) {
+					if (selected) api.changeThemeStyle(n, 'filter:WHERE * == "^([^|]*[|])?' + selected + '[|]"', "set");
+					else api.changeThemeStyle(n, "filter", "remove");
+				});
+				placesFilter();
+			};
+			// click on a unit: only the flows from or to it; click it again, the cross or outside Germany to clear
+			var selected = "", units = null, names = {};
+			var selBoost = 1;   // one unit's flows are small against the whole country: draw them wider while it is selected
+			var SEL_HINT = "Klick auf eine Gemeinde zeigt nur ihre Str&ouml;me und die verbundenen Orte.";
+			var hashSel = (location.hash.match(/[#&]sel=([\w-]+)/) || [])[1] || "";
+			var num = function(v) { return Number(v).toLocaleString("de-DE"); };
+			var inRing = function(x, y, ring) {
+				var inside = false;
+				for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+					var a = ring[i], b = ring[j];
+					if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+				}
+				return inside;
+			};
+			var polygons = function(g) { return g.type === "Polygon" ? [g.coordinates] : g.coordinates; };
+			// every ring counts (even-odd), so a hole belongs to the unit inside it
+			var unitAt = function(x, y) {
+				return units.find(function(f) {
+					return polygons(f.geometry).some(function(p) {
+						return p.reduce(function(n, ring) { return n + inRing(x, y, ring); }, 0) % 2 === 1;
+					});
+				});
+			};
+			var select = function(id) {
+				var f = id && units.find(function(u) { return String(u.properties.id) === id; });
+				selected = f ? id : "";
+				var box = legendInput("sel_box"), n = names[selected];
+				box.innerHTML = !selected ? SEL_HINT
+					: '<b></b> <a href="#" id="sel_clear" title="Auswahl aufheben" style="float:right;text-decoration:none">&#10005;</a>' +
+					  (n ? "<br>" + num(n.salida) + " Auspendler &middot; " + num(n.entrada) + " Einpendler" : "");
+				if (selected) box.querySelector("b").textContent = n ? n.name : selected;
+				api.map.getSource("sel_unit").setData({ type: "FeatureCollection", features: f ? [f] : [] });
+				arcsStyle("bothinview:" + !selected);
+				// all flows of the selected unit, whatever their length: the places shown are exactly their other ends
+				arcsStyle("minlength:" + (selected ? 0 : Number(legendInput("arcs_minlength").value)));
+				selBoost = selected && n ? Math.min(6, Math.max(1, Math.sqrt(100000 / Math.max(n.salida, n.entrada, 1)))) : 1;
+				arcsStyle("scale:" + Number(legendInput("arcs_size").value) * selBoost);
+				arcsFilter();
+				var keep = location.hash.replace(/^#/, "").split("&").filter(function(p) { return p && p.indexOf("sel=") !== 0; });
+				if (selected) keep.push("sel=" + selected);
+				try { history.replaceState(history.state, "", location.pathname + location.search + "#" + keep.join("&")); } catch (e) { /* sandboxed frame */ }
+			};
+			Promise.all([
+				fetch("vb_germany/gemeinden.geojson").then(function(r) { return r.json(); }),
+				fetch("vb_germany/gemeinden.csv?v=centres").then(function(r) { return r.text(); }),
+				fetch("vb_germany/od_gemeinden.csv").then(function(r) { return r.text(); })
+			]).then(function(data) {
+				flows = data[2].trim().split(/\r?\n/).slice(1);
+				units = data[0].features;
+				data[1].trim().split(/\r?\n/).slice(1).forEach(function(line) {
+					var c = line.split(","), t = c.slice(-10);   // res,emp,dentro,salida,entrada,bloq,saldo,saldo_flujos,lat,lon
+					names[c[0]] = { name: c.slice(1, -10).join(",").replace(/^"|"$/g, ""), salida: t[3], entrada: t[4] };
+				});
+				// (the map is never "idle" while the dashes move, so try until the style takes the outline)
+				var start = function() {
+					try { api.map.addSource("sel_unit", { type: "geojson", data: { type: "FeatureCollection", features: [] } }); }
+					catch (err) { setTimeout(start, 300); return; }
+					api.map.addLayer({ id: "sel_unit", type: "line", source: "sel_unit", paint: { "line-color": "#d6336c", "line-width": 3 } });
+					api.map.on("click", function(e) {
+						var f = unitAt(e.lngLat.lng, e.lngLat.lat), id = f ? String(f.properties.id) : "";
+						select(id === selected ? "" : id);
+					});
+					legendInput("sel_box").addEventListener("click", function(e) {
+						if (e.target.id === "sel_clear") { e.preventDefault(); select(""); }
+					});
+					legendInput("sel_box").innerHTML = SEL_HINT;
+					if (hashSel) select(hashSel);
+				};
+				start();
+			});
 			var timers = {};
 			var debounced = function(key, fn) { clearTimeout(timers[key]); timers[key] = setTimeout(fn, 150); };
 			var inLegend = function(e) { return e.target.closest && e.target.closest(".pl-legend"); };
@@ -287,8 +387,8 @@ the home-work relations of the 1 km data are summed per pair of Gemeinden. Data 
 				if (!inLegend(e)) return;
 				var id = e.target.id, v = Number(e.target.value);
 				if (id === "arcs_maxcharts") { var n = Math.round(Math.pow(10, v)); legendInput("arcs_maxcharts_value").textContent = n; debounced(id, function() { arcsStyle("maxcharts:" + n); }); }
-				else if (id === "arcs_size") { legendInput("arcs_size_value").textContent = v.toFixed(2); debounced(id, function() { arcsStyle("scale:" + v); }); }
-				else if (id === "arcs_minlength") { legendInput("arcs_minlength_value").textContent = v + " px"; debounced(id, function() { arcsStyle("minlength:" + v); }); }
+				else if (id === "arcs_size") { legendInput("arcs_size_value").textContent = v.toFixed(2); debounced(id, function() { arcsStyle("scale:" + v * selBoost); }); }
+				else if (id === "arcs_minlength") { legendInput("arcs_minlength_value").textContent = v + " px"; debounced(id, function() { arcsStyle("minlength:" + (selected ? 0 : v)); }); }
 				else if (id === "arcs_grid") { legendInput("arcs_grid_value").textContent = v + " px"; debounced(id, function() { arcsStyle("gridwidthpx:" + v); }); }
 			});
 			legendInput("arcs_maxcharts").value = Math.log10(arcMaxcharts);
