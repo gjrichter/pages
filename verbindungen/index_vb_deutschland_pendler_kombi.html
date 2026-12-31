@@ -62,7 +62,7 @@ Flows, residents and jobs: the 2026 data set (Verflechtung_WO_AO_VZ, Statisch_WO
 				})
 				.binding({ lookupfield: "origen", lookupfield2: "destino", value: "destino" })
 				.type(tree ? "CHART|CATEGORICAL|VECTOR|POINTER|DASH|BEZIER|GRADIENT|TREE|SIZE|AGGREGATE|RELOCATE|RECT|FAST|SUM"
-				           : "CHART|CATEGORICAL|VECTOR|POINTER|BEZIER|DASH|SIZE|AGGREGATE|RELOCATE|RECT|FAST|SUM")
+				           : "CHART|CATEGORICAL|VECTOR|POINTER|BEZIER|DASH|GRADIENT|FADEIN|SIZE|AGGREGATE|RELOCATE|RECT|FAST|SUM")
 				.style(Object.assign({
 					units: "Pendler", valuedecimals: "0", scale: arcScale, sizefield: "viajes", valuescale: 1,
 					maxcharts: arcMaxcharts, bothinview: "true", gridwidth: arcGridKm * 1000, // metres: the cells stay put at every zoom
@@ -74,7 +74,7 @@ Flows, residents and jobs: the 2026 data set (Verflechtung_WO_AO_VZ, Statisch_WO
 					treebias: 0.8, twinbow: 0.03, linecap: "round",
 					dashunits: "px", dashlength: 30, dashgap: 2, dashspeed: 2
 				} : {
-					colorscheme: ["#e8590c"], rangescale: 5, fillopacity: 0.5, maxcharts: 15000, markersize: 0.6,
+					colorscheme: ["#e8590c"], linecolor: ["#ee0000","#00aa00"], rangescale: 5, fillopacity: 0.5, maxcharts: 15000, markersize: 0.6,
 					normalsizevalue: 8000, sizepow: 1.5, dash: true, dashunits: "px", dashlength: 30, dashgap: 2, dashspeed: 2
 				}))
 				.meta({
